@@ -69,7 +69,7 @@ While Today is open, a `DayLog` (date, planned ids, completed ids) is saved for 
 
 ## Cloud backup
 
-Optional; active only when `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set. Table `backups` (one row per task / series / day log, JSON `data`) with Row Level Security (`supabase/setup.sql`). `useCloudBackup` watches local data and, about 10 s after a change, makes the cloud match the phone (`planMirror`: upsert all, remove rows the phone no longer has). Safety: if the phone has no tasks while the cloud has some, or a large share of cloud tasks would be removed, it pauses and asks. Sign-in uses a 6-digit email code because a link would open in Safari, whose storage is separate from the Home Screen app.
+Optional; active only when `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set. Table `backups` (one row per task / series / day log, JSON `data`) with Row Level Security (`supabase/setup.sql`). `useCloudBackup` watches local data and, about 10 s after a change, makes the cloud match the phone (`planMirror`: upsert all, remove rows the phone no longer has). Safety: if the phone has no tasks while the cloud has some, or a large share of cloud tasks would be removed, it pauses and asks. Sign-in uses email + password: a sign-in link would open in Safari, whose storage is separate from the Home Screen app, and an emailed code needs editable templates (custom SMTP).
 
 ## Offline and updates
 

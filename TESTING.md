@@ -47,7 +47,7 @@ Run through this after each phase, using the app opened **from the Home Screen i
 - [ ] Settings → Customise scoring: raise "No deadline" to 2, Save; scores update everywhere. Reset to defaults works.
 
 ## Cloud backup (after CLOUD_SETUP.md)
-- [ ] Sign in with the 6-digit code inside the Home Screen app.
+- [ ] Create account / sign in with email + password inside the Home Screen app.
 - [ ] "Last cloud backup" updates ~10 s after adding a task.
 - [ ] In Supabase → Table Editor → backups, rows appear.
 - [ ] Restore from cloud asks first and brings the tasks back.

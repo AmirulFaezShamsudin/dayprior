@@ -26,8 +26,9 @@ export interface CloudState {
 
 interface Ctx extends CloudState {
   setAuto: (v: boolean) => void;
-  sendCode: (email: string) => Promise<void>;
-  verifyCode: (email: string, code: string) => Promise<void>;
+  signIn: (email: string, password: string) => Promise<void>;
+  /** Returns false if the email must be confirmed before signing in. */
+  signUp: (email: string, password: string) => Promise<boolean>;
   signOut: () => Promise<void>;
   backupNow: (force?: boolean) => Promise<void>;
   /** Returns a message describing the result. */
@@ -60,7 +61,11 @@ function friendly(e: unknown): string {
   const msg = e instanceof Error ? e.message : String(e);
   if (!navigator.onLine) return 'You are offline. Backup will run when you are back online.';
   if (/fetch|network/i.test(msg)) return 'Could not reach the cloud. Will try again later.';
-  if (/token|otp|expired|invalid/i.test(msg)) return 'That code is wrong or has expired. Request a new one.';
+  if (/invalid login credentials/i.test(msg)) return 'Wrong email or password.';
+  if (/email not confirmed/i.test(msg)) return 'Confirm your email first (check your inbox), then sign in.';
+  if (/already registered|already exists/i.test(msg)) return 'An account with this email already exists. Use Sign in.';
+  if (/signups? not allowed|disabled/i.test(msg)) return 'New accounts are switched off in Supabase. Use Sign in.';
+  if (/password/i.test(msg)) return msg;
   return msg;
 }
 
@@ -148,34 +153,44 @@ export function CloudProvider({ children }: { children: ReactNode }) {
     };
   }, [backupNow]);
 
+  // First sign-in on this phone: never let an empty phone overwrite the cloud.
+  const afterSignIn = async (email: string) => {
+    const localTasks = await db.tasks.count();
+    const remote = await cloud.cloudTaskCount().catch(() => 0);
+    if (localTasks === 0 && remote > 0) patch({ blocked: 'local-empty', email });
+    else {
+      stateRef.current = { ...stateRef.current, email };
+      await backupNow();
+    }
+  };
+
   const ctx: Ctx = {
     ...state,
     setAuto: (v) => {
       write('dayprior-cloud-auto', v ? '1' : '0');
       patch({ auto: v });
     },
-    sendCode: async (email) => {
+    signIn: async (email, password) => {
       patch({ error: null });
       try {
-        await cloud.sendCode(email.trim());
+        await cloud.signIn(email.trim(), password);
       } catch (e) {
         patch({ error: friendly(e) });
         throw e;
       }
+      await afterSignIn(email.trim());
     },
-    verifyCode: async (email, code) => {
+    signUp: async (email, password) => {
       patch({ error: null });
+      let signedIn: boolean;
       try {
-        await cloud.verifyCode(email.trim(), code.trim());
+        signedIn = await cloud.signUp(email.trim(), password);
       } catch (e) {
         patch({ error: friendly(e) });
         throw e;
       }
-      // First sign-in on this phone: never let an empty phone overwrite the cloud.
-      const localTasks = await db.tasks.count();
-      const remote = await cloud.cloudTaskCount().catch(() => 0);
-      if (localTasks === 0 && remote > 0) patch({ blocked: 'local-empty', email });
-      else await backupNow();
+      if (signedIn) await afterSignIn(email.trim());
+      return signedIn;
     },
     signOut: async () => {
       await cloud.signOut();

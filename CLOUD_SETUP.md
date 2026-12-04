@@ -1,6 +1,6 @@
 # Cloud backup setup (Supabase)
 
-Cloud backup is optional. Without it DayPrior works exactly as before. With it, every change on your phone is copied to your own private Supabase project about 10 seconds later, so a lost or reset phone can be restored.
+Cloud backup is optional. Without it DayPrior works exactly as before. With it, every change on your phone is copied to your own private Supabase project about 10 seconds later. You sign in with an email and password, so a lost or reset phone can be restored.
 
 Time needed: about 15 minutes, once. Cost: free plan.
 
@@ -21,23 +21,14 @@ Time needed: about 15 minutes, once. Cost: free plan.
 
 This creates one table, `backups`, with Row Level Security switched on, so each signed-in person can only read and write their own rows.
 
-## 3. Turn on the 6-digit email code
+## 3. Email sign-in settings
 
-On iPhone, a sign-in *link* would open in Safari instead of DayPrior, so DayPrior uses a code you type in.
+DayPrior signs in with **email + password** (a sign-in link would open in Safari instead of the Home Screen app, and the free plan does not allow editing the email templates). You don't need to change any email templates.
 
-1. Left menu → **Authentication** → **Emails** (or **Email Templates**).
-2. Open the **Magic Link** template.
-3. Replace its message with:
-
-   ```html
-   <h2>Your DayPrior sign-in code</h2>
-   <p>Enter this code in DayPrior: <strong>{{ .Token }}</strong></p>
-   <p>It expires in 1 hour. If you didn't ask for it, ignore this email.</p>
-   ```
-
-4. Save. Do the same for the **Confirm signup** template (used the very first time you sign in).
-
-Optional but recommended: **Authentication → Sign In / Providers → Email** — after your own first sign-in, turn off **Allow new users to sign up**, so nobody else can create an account on your project.
+1. Left menu → **Authentication** → **Sign In / Providers**.
+2. Make sure **Email** is enabled.
+3. Turn **off** **Confirm email**, then **Save**. (With it off, creating your account needs no email at all. Leaving it on also works: you'd tap a confirmation link in an email once, then sign in.)
+4. Leave **Allow new users to sign up** on for now — you'll turn it off in step 5.
 
 ## 4. Give Vercel the project's address and key
 
@@ -51,12 +42,14 @@ Optional but recommended: **Authentication → Sign In / Providers → Email** �
 
 The anon key is meant to be public — it only works together with the Row Level Security rules from step 2. **Never** use the `service_role` / secret key in DayPrior.
 
-## 5. Sign in on your iPhone
+## 5. Create your account on your iPhone
 
 1. Fully close DayPrior and reopen it from the Home Screen. Accept "A new version is ready → Update" if it appears.
-2. **Settings → Cloud backup** → enter your email → **Send code**.
-3. Type the 6-digit code from the email → **Sign in**.
-4. Your tasks are uploaded. "Last cloud backup" shows the time.
+2. **Settings → Cloud backup → Create account**. Enter your email and let the iPhone suggest a strong password (it saves it in Passwords for you). Tap **Create account**.
+3. Your tasks are uploaded; "Last cloud backup" shows the time.
+4. Back in Supabase: **Authentication → Sign In / Providers** → turn **off** **Allow new users to sign up** → **Save**. Now nobody else can create an account on your project.
+
+On a new phone later: Settings → Cloud backup → **Sign in** with the same email and password → **Restore from cloud**.
 
 ## How it behaves
 

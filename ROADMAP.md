@@ -42,7 +42,7 @@ Each phase is completed, tested on iPhone and reviewed before the next begins.
 - Notifications: dropped (need a push server)
 
 ## Supabase cloud backup ✅ (built; needs CLOUD_SETUP.md steps)
-- [x] 6-digit email code sign-in (works inside the Home Screen app)
+- [x] Email + password sign-in (works inside the Home Screen app)
 - [x] Row Level Security table (supabase/setup.sql)
 - [x] Automatic one-way backup, manual backup, restore from cloud
 - [x] Safety pause so an empty phone cannot wipe the cloud

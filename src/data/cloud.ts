@@ -27,16 +27,23 @@ export function supabase(): SupabaseClient {
   return client;
 }
 
-/** Step 1 of sign-in: email a 6-digit code. */
-export async function sendCode(email: string): Promise<void> {
-  const { error } = await supabase().auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+/**
+ * Sign in with email + password. (A sign-in link would open in Safari, whose
+ * storage is separate from the Home Screen app, so links are not used.)
+ */
+export async function signIn(email: string, password: string): Promise<void> {
+  const { error } = await supabase().auth.signInWithPassword({ email, password });
   if (error) throw error;
 }
 
-/** Step 2 of sign-in: check the code. */
-export async function verifyCode(email: string, token: string): Promise<void> {
-  const { error } = await supabase().auth.verifyOtp({ email, token, type: 'email' });
+/**
+ * Create the account (first time only). Returns false if Supabase still wants
+ * the email confirmed before the first sign-in.
+ */
+export async function signUp(email: string, password: string): Promise<boolean> {
+  const { data, error } = await supabase().auth.signUp({ email, password });
   if (error) throw error;
+  return !!data.session;
 }
 
 export async function signOut(): Promise<void> {

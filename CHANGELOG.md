@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 — 4 December 2026
+
+### Changed
+- Cloud backup now signs in with email + password (with Create account the first time). The 6-digit code needed edited email templates, which Supabase's free plan only allows with custom SMTP. CLOUD_SETUP.md updated: no template changes needed.
+
 ## 0.5.0 — 4 December 2026 (Phase 4 + cloud backup)
 
 ### Added
@@ -9,7 +14,7 @@
 - Estimated time per task (15m, 30m, 1h, 2h or custom) and "Estimated time left" on Today.
 - Settings → Customise scoring: urgency weights, significance weights and level thresholds, with validation and Reset to defaults. The priority explanation shows the current values.
 - Upcoming → Repeating: every repeating task with its rule and next date.
-- Cloud backup (Supabase): 6-digit email code sign-in, automatic one-way backup about 10 s after changes, Back up / Restore from cloud, safety pause for empty phones. See CLOUD_SETUP.md.
+- Cloud backup (Supabase): sign-in, automatic one-way backup about 10 s after changes, Back up / Restore from cloud, safety pause for empty phones. See CLOUD_SETUP.md.
 
 ### Changed
 - Database version 2 (adds repeating series and history); existing data is upgraded automatically.

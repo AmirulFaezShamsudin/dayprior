@@ -8,8 +8,8 @@ import { useCloud } from '../hooks/useCloudBackup';
 export function CloudSection() {
   const c = useCloud();
   const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [codeSent, setCodeSent] = useState(false);
+  const [password, setPassword] = useState('');
+  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -34,51 +34,64 @@ export function CloudSection() {
     );
   } else if (!c.email) {
     body = (
-      <div className="space-y-3 p-4">
-        <p className="text-[15px] text-muted">Sign in with your email. We’ll send a 6-digit code — type it here (no link to tap).</p>
+      <form
+        className="space-y-3 p-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run(async () => {
+            if (mode === 'signin') {
+              await c.signIn(email, password);
+            } else {
+              const signedIn = await c.signUp(email, password);
+              if (!signedIn) {
+                setMode('signin');
+                setMessage('Account created. Check your email and tap the confirmation link, then come back and sign in here.');
+              }
+            }
+          });
+        }}
+      >
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-zinc-500/12 p-1">
+          {(['signin', 'signup'] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => setMode(m)}
+              aria-pressed={mode === m}
+              className={`h-10 rounded-lg text-[15px] font-medium ${mode === m ? 'bg-card shadow-sm' : 'text-muted'}`}
+            >
+              {m === 'signin' ? 'Sign in' : 'Create account'}
+            </button>
+          ))}
+        </div>
         <input
           type="email"
           inputMode="email"
-          autoComplete="email"
+          autoComplete="username"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="you@example.com"
-          disabled={codeSent}
-          className="h-12 w-full rounded-xl bg-zinc-500/12 px-4 outline-none disabled:opacity-60"
+          placeholder="Email"
+          className="h-12 w-full rounded-xl bg-zinc-500/12 px-4 outline-none"
         />
-        {codeSent && (
-          <input
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={8}
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-            placeholder="6-digit code"
-            className="h-12 w-full rounded-xl bg-zinc-500/12 px-4 text-center text-[20px] tracking-[0.3em] outline-none"
-          />
-        )}
+        <input
+          type="password"
+          autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder={mode === 'signin' ? 'Password' : 'Choose a password (8+ characters)'}
+          className="h-12 w-full rounded-xl bg-zinc-500/12 px-4 outline-none"
+        />
         <button
-          disabled={busy || !email.includes('@') || (codeSent && code.length < 6)}
-          onClick={() =>
-            run(async () => {
-              if (!codeSent) {
-                await c.sendCode(email);
-                setCodeSent(true);
-              } else {
-                await c.verifyCode(email, code);
-              }
-            })
-          }
+          type="submit"
+          disabled={busy || !email.includes('@') || password.length < (mode === 'signup' ? 8 : 1)}
           className="h-12 w-full rounded-xl bg-accent text-[17px] font-semibold text-white disabled:opacity-40"
         >
-          {busy ? 'Please wait…' : codeSent ? 'Sign in' : 'Send code'}
+          {busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'}
         </button>
-        {codeSent && (
-          <button onClick={() => { setCodeSent(false); setCode(''); }} className="min-h-11 w-full text-[15px] text-accent">
-            Use a different email
-          </button>
+        {mode === 'signup' && (
+          <p className="text-[13px] text-muted">First time only. Let your iPhone suggest a strong password and save it.</p>
         )}
-      </div>
+      </form>
     );
   } else {
     const last = c.lastBackupAt ? new Date(c.lastBackupAt) : null;

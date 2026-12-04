@@ -14,7 +14,7 @@
 7. Basic manifest from Phase 1 so the owner can test the installed app early.
 8. Notifications dropped (they would need a push server).
 9. Weeks start on Monday.
-10. Cloud: Supabase **one-way cloud backup** (no encryption). Built in 0.5.0; sign-in by 6-digit email code (links open in Safari, whose storage is separate). Safety pause if the phone is empty or would remove most cloud tasks.
+10. Cloud: Supabase **one-way cloud backup** (no encryption). Built in 0.5.0; sign-in by email + password (links open in Safari, whose storage is separate; OTP code needs custom SMTP to edit templates on the free plan). Safety pause if the phone is empty or would remove most cloud tasks.
 11. Repeating tasks: copies created up to tomorrow; only the most recent missed copy is back-filled; copy id = `<seriesId>:<date>`; editing a copy updates it and future copies; "Never" stops after that copy.
 12. Scoring weights/thresholds configurable in Settings (defaults = original spec).
 
