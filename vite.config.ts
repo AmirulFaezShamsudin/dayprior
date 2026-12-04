@@ -8,6 +8,11 @@ import pkg from './package.json' with { type: 'json' };
 // https://vite.dev/config/
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  // Only variables with these prefixes reach the app. NEXT_PUBLIC_ lets it use
+  // the public Supabase URL/key that Vercel's Supabase integration creates.
+  // Secret keys (SUPABASE_SERVICE_ROLE_KEY, SUPABASE_SECRET_KEY, POSTGRES_*)
+  // have no such prefix, so they are never included.
+  envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
   plugins: [
     react(),
     tailwindcss(),

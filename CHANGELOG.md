@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2 — 4 December 2026
+
+### Changed
+- Cloud backup also reads the public `NEXT_PUBLIC_SUPABASE_*` variables created by Vercel's Supabase integration, so no variables need adding by hand. Secret keys are never included in the app (verified).
+
 ## 0.5.1 — 4 December 2026
 
 ### Changed

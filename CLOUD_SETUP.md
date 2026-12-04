@@ -30,17 +30,17 @@ DayPrior signs in with **email + password** (a sign-in link would open in Safari
 3. Turn **off** **Confirm email**, then **Save**. (With it off, creating your account needs no email at all. Leaving it on also works: you'd tap a confirmation link in an email once, then sign in.)
 4. Leave **Allow new users to sign up** on for now — you'll turn it off in step 5.
 
-## 4. Give Vercel the project's address and key
+## 4. Connect Vercel to Supabase
 
-1. In Supabase: **Project Settings** (gear icon) → **API** (or **Data API** / **API Keys**). Copy:
-   - **Project URL** (looks like `https://abcd1234.supabase.co`)
-   - **anon public** key (a long text starting with `eyJ…`, or a key starting with `sb_publishable_`)
-2. In Vercel: open the **dayprior** project → **Settings** → **Environment Variables**. Add:
-   - Name `VITE_SUPABASE_URL`, value = the Project URL
-   - Name `VITE_SUPABASE_ANON_KEY`, value = the anon / publishable key
-3. **Deployments** tab → the newest deployment → **⋯** → **Redeploy**.
+**If you connected Supabase through Vercel's Supabase integration** (Vercel → Storage / Integrations), you don't need to do anything here: it already created `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and DayPrior reads those automatically. Just redeploy (Deployments → newest → ⋯ → **Redeploy**) after uploading this version.
 
-The anon key is meant to be public — it only works together with the Row Level Security rules from step 2. **Never** use the `service_role` / secret key in DayPrior.
+**Otherwise**, add them yourself:
+
+1. In Supabase: **Project Settings** → **API Keys** (or **Data API**). Copy the **Project URL** and the **publishable** (or **anon public**) key.
+2. In Vercel: **dayprior** project → **Settings** → **Environment Variables** → **Create New**, and add `VITE_SUPABASE_URL` = Project URL and `VITE_SUPABASE_ANON_KEY` = publishable/anon key.
+3. **Deployments** → newest → **⋯** → **Redeploy**.
+
+Only the URL and the publishable/anon key ever reach the app. Secret keys (service role, secret key, Postgres password) are never included — don't rename them or add a `VITE_`/`NEXT_PUBLIC_` prefix to them.
 
 ## 5. Create your account on your iPhone
 

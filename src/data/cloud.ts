@@ -1,8 +1,9 @@
 /**
  * Supabase cloud backup — network layer.
  *
- * Optional: only active when VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are
- * set (in Vercel → Project → Settings → Environment Variables). Without them
+ * Optional: only active when a Supabase URL and public key are set in Vercel
+ * (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY, or the NEXT_PUBLIC_SUPABASE_*
+ * variables that Vercel's Supabase integration creates). Without them
  * the app works exactly as before, fully offline.
  *
  * The "anon" key is designed to be public; the database's Row Level Security
@@ -12,8 +13,12 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { chunk, planMirror, type CloudRow, type MirrorPlan, type RowKind } from '../domain/cloudSync';
 import type { BackupData } from '../domain/backup';
 
-const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+// Either our own VITE_ names, or the public ones Vercel's Supabase integration adds.
+const env = import.meta.env;
+const URL = (env.VITE_SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL) as string | undefined;
+const KEY = (env.VITE_SUPABASE_ANON_KEY ||
+  env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+  env.NEXT_PUBLIC_SUPABASE_ANON_KEY) as string | undefined;
 const TABLE = 'backups';
 
 export const cloudConfigured = !!(URL && KEY);
