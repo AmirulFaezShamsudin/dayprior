@@ -14,14 +14,17 @@
 7. Basic manifest from Phase 1 so the owner can test the installed app early.
 8. Notifications dropped (they would need a push server).
 9. Weeks start on Monday.
-10. Cloud: Supabase **one-way cloud backup** after Phase 3 (no encryption initially). Requires the owner's go-ahead before starting.
+10. Cloud: Supabase **one-way cloud backup** (no encryption). Built in 0.5.0; sign-in by 6-digit email code (links open in Safari, whose storage is separate). Safety pause if the phone is empty or would remove most cloud tasks.
+11. Repeating tasks: copies created up to tomorrow; only the most recent missed copy is back-filled; copy id = `<seriesId>:<date>`; editing a copy updates it and future copies; "Never" stops after that copy.
+12. Scoring weights/thresholds configurable in Settings (defaults = original spec).
 
 ## Rules
-- Never send task data to external services, add analytics, or expose public endpoints.
+- Never send task data anywhere except the owner's own Supabase project (cloud backup, only when signed in). No analytics, no public endpoints, no service_role key in the app.
 - Priority logic must stay deterministic. Scores are computed on display, never stored.
-- All database access goes through `src/data/taskRepo.ts`.
+- All database access goes through the repositories in `src/data/`.
 - Domain logic in `src/domain/` stays pure (no React, no database) and fully tested.
 - Write or update tests before changing scoring, sorting or carry-forward rules. `npm test` must pass.
 - Complete, test and review one phase before starting the next. Update CHANGELOG.md and ROADMAP.md at the end of each phase.
-- Phase 3 done in code; the owner has not yet set up GitHub/Vercel, so real-iPhone testing (TESTING.md) is still pending.
+- Deployed on Vercel from the owner's private GitHub repo `dayprior`. Phase 4 + cloud backup (0.5.0) awaiting iPhone review; Supabase setup per CLOUD_SETUP.md.
+- Phase 5 (two-way sync) only with explicit approval.
 - Keep it simple. Avoid new dependencies unless clearly justified.

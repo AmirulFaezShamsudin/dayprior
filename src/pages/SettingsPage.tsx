@@ -6,12 +6,18 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { ChevronRight, Download, FileSpreadsheet, Trash2, Upload } from 'lucide-react';
 import { db } from '../data/db';
 import { taskRepo } from '../data/taskRepo';
+import { backupRepo } from '../data/backupRepo';
 import { backupFileName, createBackup, validateBackup } from '../domain/backup';
 import { csvFileName, tasksToCsv } from '../domain/csv';
 import { DEFAULT_TIMEZONE } from '../domain/dates';
+import { DEFAULT_SCORING, type ScoringConfig } from '../domain/priority';
+import { SIGNIFICANCE_LABELS } from '../domain/types';
 import type { DateKey } from '../domain/types';
 import { PageHeader } from '../components/PageHeader';
 import { TrashView } from '../components/TrashView';
+import { ScoringView } from '../components/ScoringView';
+import { CloudSection } from '../components/CloudSection';
+import { useCloud } from '../hooks/useCloudBackup';
 import { useLocalString } from '../hooks/useLocalString';
 import { useSettings, type Theme } from '../hooks/useSettings';
 import { shareOrDownload } from '../utils/share';
@@ -20,8 +26,11 @@ type Status = { kind: 'ok' | 'error'; text: string } | null;
 
 export function SettingsPage({ today }: { today: DateKey }) {
   const settings = useSettings();
+  const cloud = useCloud();
+  const cloudOn = !!cloud.email && !!cloud.lastBackupAt;
+  const isDefaultScoring = JSON.stringify(settings.scoring) === JSON.stringify(DEFAULT_SCORING);
   const [status, setStatus] = useState<Status>(null);
-  const [view, setView] = useState<'main' | 'trash'>('main');
+  const [view, setView] = useState<'main' | 'trash' | 'scoring'>('main');
   const [showHelp, setShowHelp] = useState(false);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [lastBackup, setLastBackup] = useLocalString('dayprior-last-backup');
@@ -41,14 +50,15 @@ export function SettingsPage({ today }: { today: DateKey }) {
   }, []);
 
   if (view === 'trash') return <TrashView onBack={() => setView('main')} />;
+  if (view === 'scoring') return <ScoringView onBack={() => setView('main')} />;
 
   const exportBackup = async () => {
-    const tasks = await taskRepo.exportAll();
+    const data = await backupRepo.exportAll();
     const now = new Date();
-    const file = new File([JSON.stringify(createBackup(tasks, now), null, 2)], backupFileName(now), { type: 'application/json' });
+    const file = new File([JSON.stringify(createBackup(data, now), null, 2)], backupFileName(now), { type: 'application/json' });
     if (await shareOrDownload(file, 'DayPrior backup')) {
       setLastBackup(now.toISOString());
-      setStatus({ kind: 'ok', text: `Backup created with ${tasks.length} tasks.` });
+      setStatus({ kind: 'ok', text: `Backup created with ${data.tasks.length} tasks.` });
     }
   };
 
@@ -69,11 +79,11 @@ export function SettingsPage({ today }: { today: DateKey }) {
     }
     const current = (await taskRepo.exportAll()).length;
     const ok = window.confirm(
-      `Restore ${result.tasks.length} tasks from this backup?\n\nThis REPLACES all ${current} tasks currently in DayPrior (including the Trash). This cannot be undone.`,
+      `Restore ${result.tasks.length} tasks from this backup?\n\nThis REPLACES all ${current} tasks currently in DayPrior (including the Trash, repeating tasks and history). This cannot be undone.`,
     );
     if (!ok) return;
     try {
-      await taskRepo.replaceAll(result.tasks);
+      await backupRepo.restoreAll(result);
       setStatus({ kind: 'ok', text: `Restored ${result.tasks.length} tasks.` });
     } catch {
       setStatus({ kind: 'error', text: 'Restore failed. Your current tasks have not been changed.' });
@@ -118,19 +128,20 @@ export function SettingsPage({ today }: { today: DateKey }) {
 
       <Group title="Priority">
         <Row onClick={() => setShowHelp(!showHelp)} label="How priority is calculated" chevron={showHelp ? 'down' : 'right'} />
-        {showHelp && <PriorityHelp />}
-        <div className="flex min-h-12 items-center justify-between border-t border-line px-4 text-[16px] text-muted">
-          <span>Custom scoring weights</span>
-          <span className="text-[14px]">Phase 4</span>
+        {showHelp && <PriorityHelp c={settings.scoring} />}
+        <div className="border-t border-line">
+          <Row label="Customise scoring" detail={isDefaultScoring ? 'Default' : 'Custom'} onClick={() => setView('scoring')} chevron="right" />
         </div>
       </Group>
 
       <Group
         title="Backup"
         footer={
-          <span className={daysSince === null || daysSince >= 7 ? 'text-orange-600 dark:text-orange-400' : ''}>
+          <span className={!cloudOn && (daysSince === null || daysSince >= 7) ? 'text-orange-600 dark:text-orange-400' : ''}>
             {daysSince === null
-              ? 'No backup yet. Your tasks exist only on this phone.'
+              ? cloudOn
+                ? 'Cloud backup is on. A file backup is an extra copy you control.'
+                : 'No backup yet. Your tasks exist only on this phone.'
               : `Last backup: ${daysSince === 0 ? 'today' : `${daysSince} day${daysSince === 1 ? '' : 's'} ago`}.`}{' '}
             Save backups to Files or iCloud Drive.
           </span>
@@ -157,13 +168,15 @@ export function SettingsPage({ today }: { today: DateKey }) {
         </p>
       )}
 
+      <CloudSection />
+
       <Group title="Deleted tasks">
         <Row icon={<Trash2 size={20} className="text-muted" />} label="Trash" detail={String(trashCount)} onClick={() => setView('trash')} chevron="right" />
       </Group>
 
       <Group
         title="Storage"
-        footer="All tasks are stored only on this device. Nothing is sent to any server. Removing DayPrior from the Home Screen deletes its data, so keep backups."
+        footer="Tasks are stored on this device. Nothing is sent anywhere unless you sign in to Cloud backup. Removing DayPrior from the Home Screen deletes its data, so keep backups."
       >
         <div className="flex min-h-12 items-center justify-between px-4 text-[16px]">
           <span>Protected storage</span>
@@ -199,28 +212,33 @@ function Row({ icon, label, detail, onClick, chevron }: {
   );
 }
 
-function PriorityHelp() {
+function PriorityHelp({ c }: { c: ScoringConfig }) {
   const row = 'flex justify-between py-1';
+  const u = c.urgency;
+  const t = c.thresholds;
   return (
     <div className="border-t border-line px-4 py-3 text-[14px] leading-relaxed">
       <p className="font-semibold">Priority = Urgency × Significance</p>
       <p className="mt-2 font-medium text-muted">Urgency (calendar days to deadline)</p>
       <div className="tabular-nums">
-        <div className={row}><span>Overdue</span><span>6</span></div>
-        <div className={row}><span>Due today</span><span>5</span></div>
-        <div className={row}><span>Due tomorrow</span><span>4</span></div>
-        <div className={row}><span>In 2–3 days</span><span>3</span></div>
-        <div className={row}><span>In 4–7 days</span><span>2</span></div>
-        <div className={row}><span>Later, or no deadline</span><span>1</span></div>
+        <div className={row}><span>Overdue</span><span>{u.overdue}</span></div>
+        <div className={row}><span>Due today</span><span>{u.today}</span></div>
+        <div className={row}><span>Due tomorrow</span><span>{u.tomorrow}</span></div>
+        <div className={row}><span>In 2–3 days</span><span>{u.days2to3}</span></div>
+        <div className={row}><span>In 4–7 days</span><span>{u.days4to7}</span></div>
+        <div className={row}><span>More than 7 days</span><span>{u.later}</span></div>
+        <div className={row}><span>No deadline</span><span>{u.none}</span></div>
       </div>
       <p className="mt-2 font-medium text-muted">Significance (you choose)</p>
-      <p>5 Critical · 4 Very important · 3 Important · 2 Minor · 1 Optional</p>
+      <p>
+        {([5, 4, 3, 2, 1] as const).map((s) => `${SIGNIFICANCE_LABELS[s]} ${c.significance[s]}`).join(' · ')}
+      </p>
       <p className="mt-2 font-medium text-muted">Result</p>
       <div className="tabular-nums">
-        <div className={row}><span className="font-semibold text-red-600 dark:text-red-400">Critical</span><span>20–30</span></div>
-        <div className={row}><span className="font-semibold text-orange-600 dark:text-orange-400">High</span><span>12–19</span></div>
-        <div className={row}><span className="font-semibold text-blue-600 dark:text-blue-400">Medium</span><span>6–11</span></div>
-        <div className={row}><span className="font-semibold text-muted">Low</span><span>1–5</span></div>
+        <div className={row}><span className="font-semibold text-red-600 dark:text-red-400">Critical</span><span>{t.critical} or more</span></div>
+        <div className={row}><span className="font-semibold text-orange-600 dark:text-orange-400">High</span><span>{t.high}–{t.critical - 1}</span></div>
+        <div className={row}><span className="font-semibold text-blue-600 dark:text-blue-400">Medium</span><span>{t.medium}–{t.high - 1}</span></div>
+        <div className={row}><span className="font-semibold text-muted">Low</span><span>below {t.medium}</span></div>
       </div>
       <p className="mt-2 text-muted">
         Ties are broken by earlier deadline, then higher significance, then the older task. Pinned tasks sit at the top of

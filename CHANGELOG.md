@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0 — 4 December 2026 (Phase 4 + cloud backup)
+
+### Added
+- Repeating tasks: Daily, Weekdays, Weekly, Monthly, chosen days of the week, or every N days (task sheet → More options → Repeat). Each copy is a normal task; completing or deleting one affects only that copy. Copies are created for today and tomorrow; after a long absence only the most recent missed copy is created. Duplicates are impossible (each copy's id is series + date). Editing a copy updates it and all future copies; choosing "Never" stops the series after that copy.
+- History page: this week (Mon–Sun bars, vs last week), this month (done, work, personal, active days, vs last month), and each day's checklist ("6 of 8 done") with Reopen.
+- Daily checklist snapshots saved automatically for History.
+- Estimated time per task (15m, 30m, 1h, 2h or custom) and "Estimated time left" on Today.
+- Settings → Customise scoring: urgency weights, significance weights and level thresholds, with validation and Reset to defaults. The priority explanation shows the current values.
+- Upcoming → Repeating: every repeating task with its rule and next date.
+- Cloud backup (Supabase): 6-digit email code sign-in, automatic one-way backup about 10 s after changes, Back up / Restore from cloud, safety pause for empty phones. See CLOUD_SETUP.md.
+
+### Changed
+- Database version 2 (adds repeating series and history); existing data is upgraded automatically.
+- Backup files are format 2 and include repeating tasks and history; format 1 files still restore.
+- 43 new automated tests (122 total).
+
 ## 0.3.0 — 2 December 2026 (Phase 3)
 
 ### Added

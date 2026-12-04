@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, daysBetween, todayKey } from './dates';
-import { classifyScore, getPriority, priorityScore, urgencyScore } from './priority';
+import { classifyScore, DEFAULT_SCORING, getActiveScoring, getPriority, priorityScore, setActiveScoring, urgencyScore, validateScoring } from './priority';
 
 const TODAY = '2026-12-02';
 
@@ -92,5 +92,46 @@ describe('dates', () => {
     expect(daysBetween('2026-12-02', '2026-12-09')).toBe(7);
     expect(daysBetween('2026-12-09', '2026-12-02')).toBe(-7);
     expect(daysBetween('2028-02-28', '2028-03-01')).toBe(2); // leap year
+  });
+});
+
+describe('custom scoring', () => {
+  const custom = {
+    ...DEFAULT_SCORING,
+    urgency: { ...DEFAULT_SCORING.urgency, none: 2, overdue: 8 },
+    thresholds: { critical: 25, high: 15, medium: 8 },
+  };
+
+  it('uses custom urgency weights', () => {
+    expect(urgencyScore(null, TODAY, custom)).toBe(2);
+    expect(priorityScore({ deadline: null, significance: 5 }, TODAY, custom)).toBe(10);
+    expect(priorityScore({ deadline: addDays(TODAY, -1), significance: 4 }, TODAY, custom)).toBe(32);
+  });
+
+  it('uses custom thresholds', () => {
+    expect(classifyScore(20, custom)).toBe('high');
+    expect(classifyScore(25, custom)).toBe('critical');
+    expect(classifyScore(7, custom)).toBe('low');
+  });
+
+  it('uses custom significance weights', () => {
+    const c = { ...DEFAULT_SCORING, significance: { 1: 1, 2: 2, 3: 3, 4: 5, 5: 8 } as const };
+    expect(getPriority({ deadline: TODAY, significance: 5 }, TODAY, c).score).toBe(40);
+  });
+
+  it('defaults are unchanged and valid', () => {
+    expect(validateScoring(DEFAULT_SCORING)).toBeNull();
+    expect(getActiveScoring()).toEqual(DEFAULT_SCORING);
+  });
+
+  it('rejects thresholds in the wrong order', () => {
+    expect(validateScoring({ ...DEFAULT_SCORING, thresholds: { critical: 10, high: 12, medium: 6 } })).toMatch(/Critical > High/);
+  });
+
+  it('the active config changes every calculation, and can be reset', () => {
+    setActiveScoring(custom);
+    expect(urgencyScore(null, TODAY)).toBe(2);
+    setActiveScoring(DEFAULT_SCORING);
+    expect(urgencyScore(null, TODAY)).toBe(1);
   });
 });

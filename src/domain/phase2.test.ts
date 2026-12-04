@@ -101,6 +101,15 @@ describe('backup validation', () => {
     if (result.ok) expect(result.tasks).toEqual(tasks);
   });
 
+  it('restores format 1 files (no series or history) and validates series', () => {
+    const v1 = { app: 'DayPrior', format: 1, exportedAt: '', tasks: [makeTask({ id: 'v1' })] };
+    const r = validateBackup(JSON.stringify(v1));
+    expect(r.ok && r.series.length === 0 && r.dayLogs.length === 0).toBe(true);
+    const bad = { ...v1, format: 2, series: [{ id: 'x', rule: { freq: 'yearly' } }] };
+    const r2 = validateBackup(JSON.stringify(bad));
+    expect(r2.ok).toBe(false);
+  });
+
   it.each([
     ['not JSON', 'hello', 'not valid JSON'],
     ['wrong app', JSON.stringify({ app: 'Other', format: 1, tasks: [] }), 'not a DayPrior backup'],

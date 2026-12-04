@@ -5,21 +5,28 @@
  */
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { DEFAULT_TIMEZONE } from '../domain/dates';
+import { DEFAULT_SCORING, setActiveScoring, validateScoring, type ScoringConfig } from '../domain/priority';
 
 export type Theme = 'light' | 'dark' | 'system';
 
 export interface Settings {
   theme: Theme;
   timezone: string;
+  scoring: ScoringConfig;
 }
 
 const KEY = 'dayprior-settings';
-const DEFAULTS: Settings = { theme: 'system', timezone: DEFAULT_TIMEZONE };
+const DEFAULTS: Settings = { theme: 'system', timezone: DEFAULT_TIMEZONE, scoring: DEFAULT_SCORING };
 
 function load(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { ...DEFAULTS, ...JSON.parse(raw) };
+    if (raw) {
+      const saved = { ...DEFAULTS, ...JSON.parse(raw) } as Settings;
+      // Fall back to the default scoring if the saved one is damaged.
+      if (validateScoring(saved.scoring)) saved.scoring = DEFAULT_SCORING;
+      return saved;
+    }
   } catch {
     /* ignore */
   }
@@ -45,7 +52,11 @@ function applyTheme(theme: Theme) {
 }
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState<Settings>(load);
+  const [settings, setSettings] = useState<Settings>(() => {
+    const s = load();
+    setActiveScoring(s.scoring); // before the first render
+    return s;
+  });
 
   useEffect(() => {
     applyTheme(settings.theme);
@@ -59,6 +70,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const update = (changes: Partial<Settings>) => {
     setSettings((s) => {
       const next = { ...s, ...changes };
+      setActiveScoring(next.scoring);
       try {
         localStorage.setItem(KEY, JSON.stringify(next));
       } catch {

@@ -2,11 +2,11 @@
 
 A personal task manager for iPhone that ranks your daily checklist automatically by **deadline × significance**. It runs as a Progressive Web App (PWA): it lives on your Home Screen like a normal app, with no App Store needed.
 
-All tasks are stored **only on your device**. Nothing is sent anywhere.
+Tasks are stored **on your device**. Nothing is sent anywhere unless you turn on cloud backup, which copies them to your own private Supabase project.
 
 ## Status
 
-**Phase 3** — Today, Morning Planning, Upcoming, All Tasks, pinning, subtasks, JSON backup/restore, CSV export, Trash, Light/Dark/System, and offline use. See [TESTING.md](TESTING.md) for the iPhone checklist. See [ROADMAP.md](ROADMAP.md).
+**0.5.0 (Phase 4 + cloud backup)** — Today, Morning Planning, Upcoming, All Tasks, History, repeating tasks, pinning, subtasks, estimated time, custom scoring, JSON/CSV export, Trash, Light/Dark/System, offline use, and optional Supabase cloud backup ([CLOUD_SETUP.md](CLOUD_SETUP.md)). See [TESTING.md](TESTING.md) for the iPhone checklist. See [ROADMAP.md](ROADMAP.md).
 
 ## How priority works
 

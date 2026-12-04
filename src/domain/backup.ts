@@ -8,18 +8,27 @@
  * can never damage existing data.
  */
 import type { Task } from './types';
+import type { Series } from './recurrence';
+import type { DayLog } from './history';
 
-export const BACKUP_FORMAT = 1;
+/** Format 2 (Phase 4) adds repeating series and day logs. Format 1 files still restore. */
+export const BACKUP_FORMAT = 2;
 
-export interface BackupFile {
+export interface BackupData {
+  tasks: Task[];
+  series: Series[];
+  dayLogs: DayLog[];
+}
+
+export interface BackupFile extends BackupData {
   app: 'DayPrior';
   format: number;
   exportedAt: string;
-  tasks: Task[];
 }
 
-export function createBackup(tasks: Task[], now = new Date()): BackupFile {
-  return { app: 'DayPrior', format: BACKUP_FORMAT, exportedAt: now.toISOString(), tasks };
+export function createBackup(data: BackupData | Task[], now = new Date()): BackupFile {
+  const d = Array.isArray(data) ? { tasks: data, series: [], dayLogs: [] } : data;
+  return { app: 'DayPrior', format: BACKUP_FORMAT, exportedAt: now.toISOString(), ...d };
 }
 
 export function backupFileName(now = new Date()): string {
@@ -27,7 +36,7 @@ export function backupFileName(now = new Date()): string {
 }
 
 export type ValidationResult =
-  | { ok: true; tasks: Task[] }
+  | ({ ok: true } & BackupData)
   | { ok: false; error: string };
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -98,5 +107,30 @@ export function validateBackup(text: string): ValidationResult {
     ids.add(task!.id);
     tasks.push(task!);
   }
-  return { ok: true, tasks };
+
+  const series = d.series ?? [];
+  if (!Array.isArray(series)) return { ok: false, error: 'The repeating-task list is damaged.' };
+  for (let i = 0; i < series.length; i++) {
+    const s = series[i] as Record<string, unknown> | null;
+    const rule = s?.rule as Record<string, unknown> | undefined;
+    const tpl = s?.template as Record<string, unknown> | undefined;
+    if (
+      !s || !isStr(s.id) || !isStr(s.startDate) || !DATE_RE.test(s.startDate) || !isStr(s.generatedThrough) ||
+      !rule || !['daily', 'weekly', 'monthly', 'days', 'interval'].includes(rule.freq as string) ||
+      !tpl || !isStr(tpl.title) || (tpl.category !== 'work' && tpl.category !== 'personal') ||
+      ![1, 2, 3, 4, 5].includes(tpl.significance as number) || !Array.isArray(tpl.subtaskTitles)
+    ) {
+      return { ok: false, error: `Repeating task ${i + 1} is damaged.` };
+    }
+  }
+
+  const dayLogs = d.dayLogs ?? [];
+  if (
+    !Array.isArray(dayLogs) ||
+    !dayLogs.every((l) => l && isStr(l.date) && Array.isArray(l.plannedIds) && Array.isArray(l.completedIds))
+  ) {
+    return { ok: false, error: 'The history in this backup is damaged.' };
+  }
+
+  return { ok: true, tasks, series: series as Series[], dayLogs: dayLogs as DayLog[] };
 }

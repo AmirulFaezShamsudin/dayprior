@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Plus, Sunrise } from 'lucide-react';
 import { db } from '../data/db';
+import { historyRepo } from '../data/historyRepo';
+import { formatMinutes } from '../domain/history';
 import { formatLongDate, todayKey } from '../domain/dates';
 import { carriedOverTasks, dueSoonNotPlanned } from '../domain/planning';
 import { buildToday } from '../domain/today';
@@ -30,10 +32,24 @@ export function TodayPage({ today }: { today: DateKey }) {
     [tasks, today],
   );
 
+  // Save a snapshot of today's checklist for History.
+  useEffect(() => {
+    if (!view) return;
+    const list = [...view.byCategory.work, ...view.byCategory.personal];
+    void historyRepo.saveDayLog({
+      date: today,
+      plannedIds: list.map((t) => t.id).sort(),
+      completedIds: list.filter((t) => t.completed).map((t) => t.id).sort(),
+    });
+  }, [view, today]);
+
   if (!view || !tasks) return null; // first load, usually instant
 
   const { summary, byCategory } = view;
   const pct = Math.round(summary.progress * 100);
+  const minutesLeft = [...byCategory.work, ...byCategory.personal]
+    .filter((t) => !t.completed)
+    .reduce((sum, t) => sum + (t.estimatedMinutes ?? 0), 0);
   // "Wednesday, 2 December 2026" → "Wednesday" + "2 December 2026"
   const [weekday, dateOnly] = formatLongDate(today).split(', ');
 
@@ -82,6 +98,11 @@ export function TodayPage({ today }: { today: DateKey }) {
           <Stat label="Left" value={summary.remaining} />
           <Stat label="Overdue" value={summary.overdue} danger={summary.overdue > 0} />
         </dl>
+        {minutesLeft > 0 && (
+          <p className="mt-3 border-t border-line pt-2 text-center text-[13px] text-muted">
+            Estimated time left: <span className="font-semibold text-ink">{formatMinutes(minutesLeft)}</span>
+          </p>
+        )}
       </div>
 
       <TaskSection category="work" tasks={byCategory.work} today={today} onToggle={editor.toggle} onOpen={editor.openEdit} />

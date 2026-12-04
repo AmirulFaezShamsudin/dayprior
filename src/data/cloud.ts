@@ -1,0 +1,95 @@
+/**
+ * Supabase cloud backup — network layer.
+ *
+ * Optional: only active when VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are
+ * set (in Vercel → Project → Settings → Environment Variables). Without them
+ * the app works exactly as before, fully offline.
+ *
+ * The "anon" key is designed to be public; the database's Row Level Security
+ * rules make sure each signed-in user can only read and write their own rows.
+ */
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { chunk, planMirror, type CloudRow, type MirrorPlan, type RowKind } from '../domain/cloudSync';
+import type { BackupData } from '../domain/backup';
+
+const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+const TABLE = 'backups';
+
+export const cloudConfigured = !!(URL && KEY);
+
+let client: SupabaseClient | null = null;
+export function supabase(): SupabaseClient {
+  if (!cloudConfigured) throw new Error('Cloud backup is not set up.');
+  client ??= createClient(URL!, KEY!, {
+    auth: { persistSession: true, autoRefreshToken: true, storageKey: 'dayprior-auth' },
+  });
+  return client;
+}
+
+/** Step 1 of sign-in: email a 6-digit code. */
+export async function sendCode(email: string): Promise<void> {
+  const { error } = await supabase().auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+  if (error) throw error;
+}
+
+/** Step 2 of sign-in: check the code. */
+export async function verifyCode(email: string, token: string): Promise<void> {
+  const { error } = await supabase().auth.verifyOtp({ email, token, type: 'email' });
+  if (error) throw error;
+}
+
+export async function signOut(): Promise<void> {
+  await supabase().auth.signOut();
+}
+
+async function cloudKeys(): Promise<{ kind: RowKind; id: string }[]> {
+  const out: { kind: RowKind; id: string }[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase().from(TABLE).select('kind,id').range(from, from + 999);
+    if (error) throw error;
+    out.push(...(data as { kind: RowKind; id: string }[]));
+    if (data.length < 1000) return out;
+  }
+}
+
+export async function fetchAllRows(): Promise<CloudRow[]> {
+  const out: CloudRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase().from(TABLE).select('kind,id,data,updated_at').range(from, from + 999);
+    if (error) throw error;
+    out.push(...(data as CloudRow[]));
+    if (data.length < 1000) return out;
+  }
+}
+
+/** Number of task rows in the cloud. */
+export async function cloudTaskCount(): Promise<number> {
+  const { count, error } = await supabase().from(TABLE).select('id', { count: 'exact', head: true }).eq('kind', 'task');
+  if (error) throw error;
+  return count ?? 0;
+}
+
+/**
+ * Make the cloud match this phone. Returns the plan; if `plan.blocked` is
+ * set, nothing was changed (the caller should ask the user).
+ */
+export async function backupToCloud(local: BackupData, force = false): Promise<MirrorPlan> {
+  const plan = planMirror(local, await cloudKeys(), force);
+  if (plan.blocked) return plan;
+  const now = new Date().toISOString();
+  for (const part of chunk(plan.upload, 500)) {
+    const { error } = await supabase()
+      .from(TABLE)
+      .upsert(part.map((r) => ({ ...r, updated_at: now })), { onConflict: 'user_id,kind,id' });
+    if (error) throw error;
+  }
+  for (const kind of ['task', 'series', 'daylog'] as const) {
+    const ids = plan.remove.filter((r) => r.kind === kind).map((r) => r.id);
+    for (const part of chunk(ids, 200)) {
+      const { error } = await supabase().from(TABLE).delete().eq('kind', kind).in('id', part);
+      if (error) throw error;
+    }
+  }
+  return plan;
+}

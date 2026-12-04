@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Check, Pin, ListChecks } from 'lucide-react';
+import { Check, Clock, Pin, ListChecks, Repeat } from 'lucide-react';
+import { formatMinutes } from '../domain/history';
 import { describeDeadline, formatShortDate } from '../domain/dates';
 import { getPriority } from '../domain/priority';
 import { isCarriedOver } from '../domain/today';
@@ -63,6 +64,10 @@ export function TaskRow({ task, today, onToggle, onOpen, showCategory, showPlann
           )}
           {carried && task.plannedDate && (
             <span className="rounded bg-zinc-500/10 px-1.5 py-px">from {formatShortDate(task.plannedDate)}</span>
+          )}
+          {task.seriesId && <Repeat size={13} aria-label="Repeating task" />}
+          {task.estimatedMinutes && !done && (
+            <span className="inline-flex items-center gap-0.5"><Clock size={13} /> {formatMinutes(task.estimatedMinutes)}</span>
           )}
           {task.subtasks.length > 0 && (
             <span className="inline-flex items-center gap-0.5" aria-label={`${subDone} of ${task.subtasks.length} subtasks done`}>

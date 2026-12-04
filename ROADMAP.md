@@ -23,7 +23,7 @@ Each phase is completed, tested on iPhone and reviewed before the next begins.
 - [x] Subtasks
 - [x] JSON backup and restore with validation (moved earlier: protects real data sooner)
 
-## Phase 3 — PWA and reliability ✅ (built; real-iPhone test pending GitHub/Vercel setup)
+## Phase 3 — PWA and reliability ✅
 - [x] Full offline support (service worker) with "Update available" prompt
 - [x] Manual Light / Dark / System setting
 - [x] Timezone setting
@@ -31,16 +31,22 @@ Each phase is completed, tested on iPhone and reviewed before the next begins.
 - [x] Trash with 30-day purge and confirmed permanent deletion
 - [x] Settings page (appearance, timezone, priority explanation, backup, export, Trash, storage status)
 - [x] Mobile testing checklist (TESTING.md)
-- [ ] Run TESTING.md on a real iPhone
+- [x] Deployed to Vercel and installed on iPhone
 
-## After Phase 3 — Supabase cloud backup (needs go-ahead)
-- [ ] Email magic-link sign-in, row-level security, one-way backup and restore
+## Phase 4 — Advanced productivity ✅ (built, awaiting iPhone review)
+- [x] Recurring tasks (daily, weekdays, weekly, monthly, selected days, every N days); no duplicates
+- [x] History page with daily checklists, reopen, weekly and monthly summaries
+- [x] Configurable urgency weights, significance weights and thresholds
+- [x] Estimated duration and "time left" on Today
+- [x] Backups include repeating tasks and history (format 2; format 1 still restores)
+- Notifications: dropped (need a push server)
 
-## Phase 4 — Advanced productivity
-- [ ] Recurring tasks (daily, weekly, monthly, selected days, custom interval)
-- [ ] History page with daily checklists and weekly/monthly summaries
-- [ ] Configurable scoring weights and thresholds
-- [ ] Estimated duration
+## Supabase cloud backup ✅ (built; needs CLOUD_SETUP.md steps)
+- [x] 6-digit email code sign-in (works inside the Home Screen app)
+- [x] Row Level Security table (supabase/setup.sql)
+- [x] Automatic one-way backup, manual backup, restore from cloud
+- [x] Safety pause so an empty phone cannot wipe the cloud
+- [ ] Owner sets up Supabase and Vercel environment variables
 
-## Phase 5 — Full sync (only if explicitly approved)
-- [ ] Evaluate two-way sync across devices
+## Phase 5 — Full two-way sync (only if explicitly approved)
+- [ ] Evaluate two-way sync across devices (cloud backup already covers phone loss)

@@ -3,7 +3,9 @@
  * Basic fields are visible; notes sit under "More" to keep morning entry fast.
  */
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronRight, Pin, Plus, Trash2, X } from 'lucide-react';
+import { Check, ChevronRight, Minus, Pin, Plus, Repeat, Trash2, X } from 'lucide-react';
+import { describeRule, type RecurrenceRule, type Series } from '../domain/recurrence';
+import { formatMinutes } from '../domain/history';
 import { addDays, formatShortDate } from '../domain/dates';
 import { getPriority, PRIORITY_LABELS } from '../domain/priority';
 import { CATEGORY_LABELS, SIGNIFICANCE_LABELS, type Category, type DateKey, type Significance, type Subtask, type Task } from '../domain/types';
@@ -18,6 +20,9 @@ export interface TaskDraft {
   notes: string;
   pinned: boolean;
   subtasks: Subtask[];
+  /** null = does not repeat */
+  repeat: RecurrenceRule | null;
+  estimatedMinutes: number | null;
 }
 
 interface Props {
@@ -25,6 +30,8 @@ interface Props {
   task?: Task; // present when editing
   /** Starting values for a new task (e.g. a category). */
   defaults?: Partial<TaskDraft>;
+  /** The repeating series this task belongs to, if any. */
+  series?: Series;
   onSave: (draft: TaskDraft) => void;
   onDelete?: () => void;
   onClose: () => void;
@@ -42,7 +49,7 @@ function loadLastChoice(): { category: Category; significance: Significance } {
   return { category: 'work', significance: 3 };
 }
 
-export function TaskSheet({ today, task, defaults, onSave, onDelete, onClose }: Props) {
+export function TaskSheet({ today, task, defaults, series, onSave, onDelete, onClose }: Props) {
   const last = loadLastChoice();
   const [draft, setDraft] = useState<TaskDraft>(() => ({
     title: task?.title ?? '',
@@ -53,9 +60,13 @@ export function TaskSheet({ today, task, defaults, onSave, onDelete, onClose }: 
     notes: task?.notes ?? '',
     pinned: task?.pinned ?? false,
     subtasks: task?.subtasks ?? [],
+    repeat: series && !series.endDate ? series.rule : null,
+    estimatedMinutes: task?.estimatedMinutes ?? null,
     ...(task ? {} : defaults),
   }));
-  const [showMore, setShowMore] = useState(!!task?.notes || (task?.subtasks.length ?? 0) > 0);
+  const [showMore, setShowMore] = useState(
+    !!task?.notes || (task?.subtasks.length ?? 0) > 0 || !!task?.seriesId || !!task?.estimatedMinutes,
+  );
   const titleRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -196,6 +207,24 @@ export function TaskSheet({ today, task, defaults, onSave, onDelete, onClose }: 
               </button>
               <p className="-mt-2 px-1 text-[12px] text-muted">Pinning moves the task up without changing its priority score.</p>
 
+              <Field label="Repeat" hint={draft.repeat ? describeRule(draft.repeat) : undefined}>
+                <RepeatPicker value={draft.repeat} onChange={(v) => set('repeat', v)} />
+                {draft.repeat && (
+                  <p className="mt-1.5 px-1 text-[12px] text-muted">
+                    Repeats from {draft.plannedDate ? formatShortDate(draft.plannedDate) : 'today'}
+                    {draft.deadline ? '; each copy gets a deadline the same number of days after its date' : ''}.
+                    {task?.seriesId ? ' Changes apply to this and future copies.' : ''}
+                  </p>
+                )}
+                {task?.seriesId && !draft.repeat && (
+                  <p className="mt-1.5 px-1 text-[12px] text-muted">Future copies will be removed. This one stays.</p>
+                )}
+              </Field>
+
+              <Field label="Estimated time" hint={draft.estimatedMinutes ? formatMinutes(draft.estimatedMinutes) : undefined}>
+                <DurationPicker value={draft.estimatedMinutes} onChange={(v) => set('estimatedMinutes', v)} />
+              </Field>
+
               <Field label="Subtasks">
                 <SubtaskEditor value={draft.subtasks} onChange={(v) => set('subtasks', v)} />
               </Field>
@@ -223,6 +252,122 @@ export function TaskSheet({ today, task, defaults, onSave, onDelete, onClose }: 
           )}
         </div>
       </form>
+    </div>
+  );
+}
+
+const DAY_NAMES = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const MON_FIRST = [1, 2, 3, 4, 5, 6, 0];
+
+function RepeatPicker({ value, onChange }: { value: RecurrenceRule | null; onChange: (v: RecurrenceRule | null) => void }) {
+  const isWeekdays = value?.freq === 'days' && [...(value.daysOfWeek ?? [])].sort().join() === '1,2,3,4,5';
+  const custom = (value?.freq === 'days' && !isWeekdays) || value?.freq === 'interval';
+  const [showCustom, setShowCustom] = useState(custom);
+  const chip = (active: boolean) =>
+    `h-10 shrink-0 rounded-full px-3.5 text-[15px] transition-colors ${active ? 'bg-accent text-white' : 'bg-card'}`;
+  const pick = (v: RecurrenceRule | null) => {
+    setShowCustom(false);
+    onChange(v);
+  };
+
+  return (
+    <div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={chip(!value)} onClick={() => pick(null)}>Never</button>
+        <button type="button" className={chip(value?.freq === 'daily')} onClick={() => pick({ freq: 'daily' })}>Daily</button>
+        <button type="button" className={chip(isWeekdays)} onClick={() => pick({ freq: 'days', daysOfWeek: [1, 2, 3, 4, 5] })}>Weekdays</button>
+        <button type="button" className={chip(value?.freq === 'weekly')} onClick={() => pick({ freq: 'weekly' })}>Weekly</button>
+        <button type="button" className={chip(value?.freq === 'monthly')} onClick={() => pick({ freq: 'monthly' })}>Monthly</button>
+        <button
+          type="button"
+          className={chip(showCustom || custom)}
+          onClick={() => {
+            setShowCustom(true);
+            if (!custom) onChange({ freq: 'days', daysOfWeek: [1, 3, 5] });
+          }}
+        >
+          <Repeat size={15} className="mr-1 inline" />Custom
+        </button>
+      </div>
+
+      {(showCustom || custom) && value && (
+        <div className="mt-2 space-y-3 rounded-xl bg-card p-3">
+          <div className="grid grid-cols-2 gap-1 rounded-lg bg-zinc-500/12 p-1">
+            <button type="button" onClick={() => onChange({ freq: 'days', daysOfWeek: value.daysOfWeek?.length ? value.daysOfWeek : [1] })}
+              className={`h-9 rounded-md text-[14px] ${value.freq === 'days' ? 'bg-card shadow-sm' : 'text-muted'}`}>On days</button>
+            <button type="button" onClick={() => onChange({ freq: 'interval', interval: value.interval ?? 2 })}
+              className={`h-9 rounded-md text-[14px] ${value.freq === 'interval' ? 'bg-card shadow-sm' : 'text-muted'}`}>Every N days</button>
+          </div>
+          {value.freq === 'days' ? (
+            <div className="flex justify-between">
+              {MON_FIRST.map((d) => {
+                const on = value.daysOfWeek?.includes(d) ?? false;
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={on}
+                    aria-label={['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d]}
+                    onClick={() => {
+                      const next = on ? value.daysOfWeek!.filter((x) => x !== d) : [...(value.daysOfWeek ?? []), d];
+                      if (next.length) onChange({ freq: 'days', daysOfWeek: next });
+                    }}
+                    className={`h-10 w-10 rounded-full text-[15px] font-semibold ${on ? 'bg-accent text-white' : 'bg-zinc-500/12'}`}
+                  >
+                    {DAY_NAMES[d]}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex items-center justify-between">
+              <span className="text-[15px]">Every</span>
+              <span className="flex items-center gap-3">
+                <button type="button" aria-label="Fewer days" disabled={(value.interval ?? 2) <= 2}
+                  onClick={() => onChange({ freq: 'interval', interval: (value.interval ?? 2) - 1 })}
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-500/12 disabled:opacity-30"><Minus size={16} /></button>
+                <span className="w-8 text-center text-[17px] font-semibold tabular-nums">{value.interval ?? 2}</span>
+                <button type="button" aria-label="More days" disabled={(value.interval ?? 2) >= 365}
+                  onClick={() => onChange({ freq: 'interval', interval: (value.interval ?? 2) + 1 })}
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-500/12 disabled:opacity-30"><Plus size={16} /></button>
+              </span>
+              <span className="text-[15px]">days</span>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DurationPicker({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
+  const presets = [15, 30, 60, 120];
+  const chip = (active: boolean) =>
+    `h-10 shrink-0 rounded-full px-3.5 text-[15px] transition-colors ${active ? 'bg-accent text-white' : 'bg-card'}`;
+  const custom = value !== null && !presets.includes(value);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <button type="button" className={chip(value === null)} onClick={() => onChange(null)}>None</button>
+      {presets.map((m) => (
+        <button key={m} type="button" className={chip(value === m)} onClick={() => onChange(m)}>{formatMinutes(m)}</button>
+      ))}
+      <label className={`${chip(custom)} flex items-center gap-1`}>
+        <input
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={1440}
+          placeholder="Other"
+          value={custom ? value! : ''}
+          onChange={(e) => {
+            const n = Math.round(Number(e.target.value));
+            onChange(n > 0 ? Math.min(n, 1440) : null);
+          }}
+          className="w-14 bg-transparent text-center outline-none placeholder:text-current"
+          aria-label="Minutes"
+        />
+        <span className="text-[13px]">min</span>
+      </label>
     </div>
   );
 }
