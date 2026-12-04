@@ -1,0 +1,52 @@
+@import 'tailwindcss';
+
+/* Dark mode is switched by the "dark" class on <html> (see useSettings.tsx),
+   so the user can choose Light, Dark or follow the iPhone (System). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif;
+  --color-canvas: #f2f2f7;
+  --color-card: #ffffff;
+  --color-ink: #1c1c1e;
+  --color-muted: #6c6c70;
+  --color-line: #e5e5ea;
+  --color-accent: #2563eb;
+}
+
+html.dark {
+  color-scheme: dark; /* dark date pickers and scrollbars */
+  --color-canvas: #000000;
+  --color-card: #1c1c1e;
+  --color-ink: #f2f2f7;
+  --color-muted: #98989f;
+  --color-line: #38383a;
+  --color-accent: #3b82f6;
+}
+
+html,
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior-y: none;
+}
+
+/* iPhone safe areas (notch, Dynamic Island, home indicator) */
+.pt-safe { padding-top: max(env(safe-area-inset-top), 12px); }
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+
+/* Inputs at 16px+ stop iOS Safari zooming in on focus */
+input, textarea, select { font-size: 16px; }
+
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes toast-in { from { transform: translateY(12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.animate-sheet-up { animation: sheet-up 0.28s cubic-bezier(0.32, 0.72, 0, 1); }
+.animate-fade-in { animation: fade-in 0.2s ease-out; }
+.animate-toast-in { animation: toast-in 0.2s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-sheet-up, .animate-fade-in, .animate-toast-in { animation: none; }
+}
